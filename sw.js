@@ -1,5 +1,5 @@
 /* Divit Offline Service Worker */
-const CACHE_NAME = 'divit-offline-v1';
+const CACHE_NAME = 'divit-offline-v2';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -31,7 +31,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
