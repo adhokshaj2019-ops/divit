@@ -1,5 +1,5 @@
-/* Divit Offline Service Worker */
-const CACHE_NAME = 'divit-offline-v2';
+/* Divit Offline & Push-Ready Service Worker */
+const CACHE_NAME = 'divit-offline-v3';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -40,6 +40,41 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       }).catch(() => caches.match('./index.html'));
+    })
+  );
+});
+
+/* Web Push handler (ready for optional backend push server) */
+self.addEventListener('push', (event) => {
+  let payload = { title: 'Divit Reminder', body: 'Check your daily plan in Divit.', url: '/divit/' };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    }
+  } catch (_) {
+    if (event.data) payload.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: './icon-192.png?v=2',
+      badge: './icon-192.png?v=2',
+      tag: payload.tag || 'divit-push',
+      data: { url: payload.url || '/divit/' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/divit/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url.includes('/divit') && 'focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
 });
