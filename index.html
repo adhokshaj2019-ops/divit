@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#172B24" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23172B24'/%3E%3Cpath d='M58 46h32c28 0 46 18 46 44s-18 44-46 44H58V46zm18 16v56h14c17 0 28-11 28-28s-11-28-28-28H76z' fill='%23F8F5EE'/%3E%3Cpath d='M78 112c2-17 12-28 29-29-1 18-11 28-29 29z' fill='%23B7A68A'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2" />
-  <link rel="manifest" href="./manifest.json?v=3" />
+  <link rel="manifest" href="./manifest.json?v=4" />
   <title>Divit — Fitness Coach & Personal Assistant</title>
   <script src="./tailwindcss.min.js"></script>
   <style>
@@ -12175,6 +12175,12 @@
         lines.push(`SUMMARY:${escapeIcsText(ev.title || 'Event')}`);
         if (ev.location) lines.push(`LOCATION:${escapeIcsText(ev.location)}`);
         if (ev.notes || ev.category) lines.push(`DESCRIPTION:${escapeIcsText([ev.notes, ev.category ? 'Category: ' + ev.category : ''].filter(Boolean).join('\n'))}`);
+        const evRemind = Number.isFinite(Number(ev.reminderMins)) && ev.reminderMins !== '' && ev.reminderMins !== null ? Math.max(0, Math.round(Number(ev.reminderMins))) : 15;
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push(`DESCRIPTION:${escapeIcsText(`Upcoming: ${ev.title || 'Event'}${ev.location ? ' @ ' + ev.location : ''}`)}`);
+        lines.push(ev.allDay ? 'TRIGGER:PT9H' : (evRemind > 0 ? `TRIGGER:-PT${evRemind}M` : 'TRIGGER:PT0S'));
+        lines.push('END:VALARM');
         lines.push('END:VEVENT');
       });
       (tasksList || []).filter(tk => tk.dueDate).forEach(tk => {
@@ -12190,6 +12196,13 @@
         }
         lines.push(`SUMMARY:${escapeIcsText((tk.done ? '✓ ' : '[Task] ') + (tk.title || 'Task'))}`);
         if (tk.notes || tk.priority) lines.push(`DESCRIPTION:${escapeIcsText([tk.notes, `Priority: ${tk.priority || 'medium'}`].filter(Boolean).join('\n'))}`);
+        if (!tk.done) {
+          lines.push('BEGIN:VALARM');
+          lines.push('ACTION:DISPLAY');
+          lines.push(`DESCRIPTION:${escapeIcsText(`Task due: ${tk.title || 'Task'}`)}`);
+          lines.push(tk.dueTime ? 'TRIGGER:PT0S' : 'TRIGGER:PT9H');
+          lines.push('END:VALARM');
+        }
         lines.push('END:VEVENT');
       });
       lines.push('END:VCALENDAR');

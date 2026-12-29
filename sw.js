@@ -1,5 +1,5 @@
 /* Divit Offline & Push-Ready Service Worker */
-const CACHE_NAME = 'divit-offline-v3';
+const CACHE_NAME = 'divit-offline-v4';
 const APP_ASSETS = [
   './',
   './index.html',
