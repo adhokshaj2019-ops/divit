@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#172B24" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23172B24'/%3E%3Cpath d='M58 46h32c28 0 46 18 46 44s-18 44-46 44H58V46zm18 16v56h14c17 0 28-11 28-28s-11-28-28-28H76z' fill='%23F8F5EE'/%3E%3Cpath d='M78 112c2-17 12-28 29-29-1 18-11 28-29 29z' fill='%23B7A68A'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=2" />
-  <link rel="manifest" href="./manifest.json?v=4" />
+  <link rel="manifest" href="./manifest.json?v=5" />
   <title>Divit — Fitness Coach & Personal Assistant</title>
   <script src="./tailwindcss.min.js"></script>
   <style>
@@ -4294,6 +4294,7 @@
     let mealCat = 'All';
     let foodDisplayLimit = 60;
     let quickMealDraft = '';
+    let todayExpType = 'expense'; // expense | income
     let activeWorkout = null; // live session object
     let workoutElapsedSec = 0;
     let workoutTimerHandle = null;
@@ -7859,31 +7860,37 @@
             `;
           })()}
 
-          <!-- 1c. 1-Tap Quick Jump Dock (collapsible for calm Home) -->
-          <details class="ui-disclosure px-3.5 py-2.5 rounded-2xl bg-[var(--card)] border border-[var(--border)]">
-            <summary class="flex items-center justify-between text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-              <span class="flex items-center gap-1.5"><span class="ui-chev">▸</span> Quick shortcuts</span>
-              <span class="tabular-nums opacity-80">Meals · Vits · Gym · Habits · Money · Stats</span>
-            </summary>
-            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-2.5 mt-2 border-t border-subtle text-xs">
-              ${[
-                ['meals', 'utensils', 'Meals', `${dayMeals.length} today`],
+          <!-- 1c. Always-Visible 1-Tap All-Tabs Hub -->
+          <div class="p-2.5 sm:p-3 rounded-2xl bg-[var(--card)] border border-[var(--border)]">
+            ${(() => {
+              const _tkToday = toDateKey();
+              const _expNow = getExpenseStats(_tkToday.slice(0, 7));
+              const _dueTsk = (state.tasks || []).filter(tk => !tk.done && tk.dueDate && tk.dueDate <= _tkToday).length;
+              const _evToday = (state.calendarEvents || []).filter(ev => ev.date === _tkToday).length;
+              const _calSub = _dueTsk > 0 ? `${_dueTsk} due` : `${_evToday} ev`;
+              const tabsHub = [
+                ['meals', 'utensils', 'Meals', `${dayMeals.length} log`],
                 ['vitamins', 'pill', 'Vitamins', `${vTakenCount}/${activeVits.length}`],
-                ['workouts', 'dumbbell', 'Workouts', dayWorkouts.length ? 'Done ✓' : `${wStreak.current}d`],
+                ['workouts', 'dumbbell', 'Gym', dayWorkouts.length ? 'Done ✓' : `${wStreak.current}d`],
                 ['habits', 'checkSquare', 'Habits', `${hStats.doneCount}/${hStats.total}`],
-                ['expenses', 'wallet', 'Money', formatMoney(getExpenseStats(toDateKey().slice(0, 7)).todaySpent)],
-                ['reports', 'chart', 'Stats', '8 graphs']
-              ].map(([id, ico, lbl, sub]) => `
-                <button type="button" data-goto="${id}" class="p-2 rounded-xl bg-[var(--content)] hover:bg-[var(--secondary)] text-left flex items-center gap-2 transition press min-w-0">
-                  <span class="w-6 h-6 rounded-lg tint-muted flex items-center justify-center shrink-0" style="color: var(--primary);">${ICONS[ico]}</span>
-                  <span class="min-w-0 leading-tight">
-                    <span class="font-semibold block truncate">${lbl}</span>
-                    <span class="text-[var(--muted-foreground)] tabular-nums block truncate">${sub}</span>
-                  </span>
-                </button>
-              `).join('')}
-            </div>
-          </details>
+                ['calendar', 'calendar', 'Calendar', _calSub],
+                ['expenses', 'wallet', 'Money', formatMoney(_expNow.todaySpent)],
+                ['coach', 'sparkles', 'Coach', 'Offline'],
+                ['reports', 'chart', 'Reports', 'Graphs']
+              ];
+              return `
+                <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 sm:gap-2 text-xs">
+                  ${tabsHub.map(([id, ico, lbl, sub]) => `
+                    <button type="button" data-goto="${id}" class="p-2 rounded-xl bg-[var(--content)] hover:bg-[var(--secondary)] border border-subtle flex flex-col items-center justify-center text-center gap-1 transition press min-w-0">
+                      <span class="w-7 h-7 rounded-lg tint-primary flex items-center justify-center shrink-0" style="color: var(--primary);">${ICONS[ico]}</span>
+                      <span class="font-semibold leading-tight truncate max-w-full">${lbl}</span>
+                      <span class="text-[var(--muted-foreground)] tabular-nums leading-none truncate max-w-full" style="font-size: 11px;">${sub}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              `;
+            })()}
+          </div>
 
           <!-- 2. Hero Calorie Summary Card -->
           <div class="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
@@ -7939,6 +7946,98 @@
             </div>
             <div id="todayQuickPreview" class="flex flex-wrap gap-1.5"></div>
           </form>
+
+          <!-- 3b. Direct Quick Money & Transactions Card -->
+          ${(() => {
+            const _tkToday = toDateKey();
+            const expSt = getExpenseStats(_tkToday.slice(0, 7));
+            const currSym = getCurrencySymbol();
+            const expBarCol = expSt.budgetPct > 100 ? 'var(--error)' : expSt.budgetPct >= 80 ? 'var(--warning)' : 'var(--primary)';
+            const catsList = todayExpType === 'income' ? EXPENSE_INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+            const todayTx = (state.expenses || []).filter(x => x.date === selectedDate);
+            const recentTx = (todayTx.length ? todayTx : [...(state.expenses || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''))).slice(0, 2);
+            return `
+              <div class="p-3.5 sm:p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" data-goto="expenses" class="flex items-center gap-2 min-w-0 text-left press">
+                    <span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style="background: var(--primary); color: var(--primary-foreground);">${ICONS.wallet}</span>
+                    <span class="min-w-0">
+                      <span class="text-sm font-semibold block leading-tight">Money &amp; Quick Log</span>
+                      <span class="text-[var(--muted-foreground)] tabular-nums">Today <strong>${formatMoney(expSt.todaySpent)}</strong> · Month <strong>${formatMoney(expSt.totalSpent)}</strong>${expSt.budget > 0 ? ` / ${formatMoney(expSt.budget)}` : ''}</span>
+                    </span>
+                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <div class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+                      <button type="button" data-today-exp-type="expense" class="px-2.5 py-1 rounded-md text-xs font-medium transition press" style="${todayExpType === 'expense' ? 'background: var(--primary); color: var(--primary-foreground);' : 'color: var(--muted-foreground);'}">Spent</button>
+                      <button type="button" data-today-exp-type="income" class="px-2.5 py-1 rounded-md text-xs font-medium transition press" style="${todayExpType === 'income' ? 'background: var(--success); color: var(--primary-foreground);' : 'color: var(--muted-foreground);'}">Income</button>
+                    </div>
+                    <button type="button" data-goto="expenses" class="px-2.5 py-1.5 rounded-lg font-medium border border-[var(--border)] hover:bg-[var(--secondary)] press">All →</button>
+                  </div>
+                </div>
+
+                <form id="todayQuickMoneyForm" class="flex flex-col sm:flex-row gap-2">
+                  <div class="flex gap-2 flex-1 min-w-0">
+                    <div class="relative w-24 sm:w-28 shrink-0">
+                      <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)]">${currSym}</span>
+                      <input id="todayExpAmount" type="number" step="0.01" min="1" required placeholder="0" inputmode="decimal" class="w-full pl-6 pr-2 py-2 rounded-xl text-sm tabular-nums font-semibold" />
+                    </div>
+                    <input id="todayExpTitle" type="text" required placeholder="${todayExpType === 'income' ? 'Income from (e.g. Salary)...' : 'Spent on (e.g. Chai, Auto)...'}" class="flex-1 min-w-0 px-3 py-2 rounded-xl text-sm" autocomplete="off" />
+                  </div>
+                  <div class="flex gap-2 shrink-0">
+                    <select id="todayExpCat" class="flex-1 sm:w-32 px-2.5 py-2 rounded-xl text-xs font-medium">
+                      ${catsList.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+                    </select>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold shrink-0 press" style="background: ${todayExpType === 'income' ? 'var(--success)' : 'var(--primary)'}; color: var(--primary-foreground);">Log</button>
+                  </div>
+                </form>
+
+                ${todayExpType === 'expense' ? `
+                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <span class="text-[var(--muted-foreground)] shrink-0">1-tap:</span>
+                    ${EXPENSE_QUICK_PRESETS.slice(0, 6).map((pr, idx) => `
+                      <button type="button" data-today-exp-preset="${idx}" class="px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] tabular-nums press">
+                        ${pr.icon} ${esc(pr.label)} ${currSym}${pr.amount}
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                ${expSt.budget > 0 ? `
+                  <div class="space-y-1">
+                    <div class="h-1.5 rounded-full overflow-hidden tint-muted"><div class="h-full rounded-full bar-fill" style="width:${Math.min(100, expSt.budgetPct)}%; background: ${expBarCol};"></div></div>
+                    <div class="flex items-center justify-between tabular-nums text-[var(--muted-foreground)]">
+                      <span>${expSt.budgetPct}% of monthly budget</span>
+                      <span class="font-medium" style="color: ${expBarCol};">${expSt.remaining >= 0 ? `${formatMoney(expSt.remaining)} left` : `${formatMoney(Math.abs(expSt.remaining))} over`}</span>
+                    </div>
+                  </div>
+                ` : ''}
+
+                ${recentTx.length ? `
+                  <div class="pt-2 border-t border-subtle space-y-1.5">
+                    <div class="flex items-center justify-between text-[var(--muted-foreground)]">
+                      <span>${todayTx.length ? `Logged ${selectedDate === _tkToday ? 'today' : formatDisplayDate(selectedDate)} (${todayTx.length})` : 'Recent transactions'}</span>
+                      <button type="button" data-open-add-expense class="font-medium hover:underline" style="color: var(--primary);">Full form</button>
+                    </div>
+                    ${recentTx.map(tx => {
+                      const isInc = tx.type === 'income';
+                      return `
+                        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--content)] border border-subtle">
+                          <span class="flex items-center gap-2 min-w-0">
+                            <span class="shrink-0">${EXPENSE_CAT_ICONS[tx.category] || (isInc ? '💰' : '💸')}</span>
+                            <span class="min-w-0 truncate">
+                              <strong class="font-medium">${esc(tx.title)}</strong>
+                              <span class="text-[var(--muted-foreground)]"> · ${esc(tx.category || 'Other')}</span>
+                            </span>
+                          </span>
+                          <span class="font-semibold tabular-nums shrink-0" style="color: ${isInc ? 'var(--success)' : 'var(--foreground)'};">${isInc ? '+' : '−'}${formatMoney(tx.amount)}</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          })()}
 
           <!-- 4. Daily Metrics Trio (Water · Sleep · Weight) -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -8176,37 +8275,7 @@
             </div>
           </details>
 
-          <!-- 9. Money Glance Card -->
-          ${(() => {
-            const expSt = getExpenseStats(toDateKey().slice(0, 7));
-            const expBarCol = expSt.budgetPct > 100 ? 'var(--error)' : expSt.budgetPct >= 80 ? 'var(--warning)' : 'var(--primary)';
-            return `
-              <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5 text-xs">
-                <div class="flex flex-wrap items-center justify-between gap-2.5">
-                  <button type="button" data-goto="expenses" class="flex items-center gap-2.5 min-w-0 text-left press">
-                    <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: var(--primary); color: var(--primary-foreground);">${ICONS.wallet}</span>
-                    <span class="min-w-0">
-                      <span class="text-sm font-semibold block">Money &amp; Expenses</span>
-                      <span class="text-[var(--muted-foreground)] tabular-nums">Today <strong>${formatMoney(expSt.todaySpent)}</strong> · Month <strong>${formatMoney(expSt.totalSpent)}</strong>${expSt.budget > 0 ? ` / ${formatMoney(expSt.budget)}` : ''}</span>
-                    </span>
-                  </button>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-open-add-expense class="px-3 py-1.5 rounded-lg font-semibold tint-primary press" style="color: var(--primary);">+ Add</button>
-                    <button type="button" data-goto="expenses" class="px-3 py-1.5 rounded-lg font-medium border border-[var(--border)] hover:bg-[var(--secondary)] press">Open →</button>
-                  </div>
-                </div>
-                ${expSt.budget > 0 ? `
-                  <div class="space-y-1">
-                    <div class="h-1.5 rounded-full overflow-hidden tint-muted"><div class="h-full rounded-full bar-fill" style="width:${Math.min(100, expSt.budgetPct)}%; background: ${expBarCol};"></div></div>
-                    <div class="flex items-center justify-between tabular-nums text-[var(--muted-foreground)]">
-                      <span>${expSt.budgetPct}% of monthly budget used</span>
-                      <span class="font-medium" style="color: ${expBarCol};">${expSt.remaining >= 0 ? `${formatMoney(expSt.remaining)} left` : `${formatMoney(Math.abs(expSt.remaining))} over`}</span>
-                    </div>
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          })()}
+
 
           <!-- 10. Calendar & Tasks Glance Card -->
           ${(() => {
@@ -14585,6 +14654,40 @@
       });
 
       // Today events
+      document.querySelectorAll('[data-today-exp-type]').forEach(btn => {
+        btn.onclick = () => { todayExpType = btn.dataset.todayExpType === 'income' ? 'income' : 'expense'; render(); };
+      });
+      const tExpForm = document.getElementById('todayQuickMoneyForm');
+      if (tExpForm) {
+        tExpForm.onsubmit = (e) => {
+          e.preventDefault();
+          const amount = Math.round((Number(document.getElementById('todayExpAmount').value) || 0) * 100) / 100;
+          const title = document.getElementById('todayExpTitle').value.trim();
+          const category = document.getElementById('todayExpCat').value || 'Other';
+          if (amount <= 0 || !title) return;
+          if (!Array.isArray(state.expenses)) state.expenses = [];
+          const date = selectedDate || toDateKey();
+          state.expenses.unshift({ id: uid('exp'), type: todayExpType, title, amount, category, mode: 'UPI', date, note: '' });
+          expenseMonth = date.slice(0, 7);
+          saveState();
+          showToast(`${todayExpType === 'income' ? 'Added income' : 'Logged'} ${formatMoney(amount)} · ${title}`, 'success');
+          render();
+        };
+      }
+      document.querySelectorAll('[data-today-exp-preset]').forEach(btn => {
+        btn.onclick = () => {
+          const pr = EXPENSE_QUICK_PRESETS[Number(btn.dataset.todayExpPreset)];
+          if (!pr) return;
+          if (!Array.isArray(state.expenses)) state.expenses = [];
+          const date = selectedDate || toDateKey();
+          state.expenses.unshift({ id: uid('exp'), type: 'expense', title: pr.label, amount: pr.amount, category: pr.category, mode: 'UPI', date, note: 'Quick add' });
+          expenseMonth = date.slice(0, 7);
+          saveState();
+          showToast(`${pr.icon} Logged ${formatMoney(pr.amount)} · ${pr.label}`, 'success');
+          render();
+        };
+      });
+
       const qForm = document.getElementById('todayQuickMealForm');
       const qInput = document.getElementById('todayQuickMealInput');
       const qPrev = document.getElementById('todayQuickPreview');
